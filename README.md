@@ -110,6 +110,14 @@ Type these in the **Console**. They're handled by the dashboard and never sent t
 
 Anything starting with `/` is still sent to the server as a command, and plain text as chat.
 
+## Auto-click (repeat a slot click on a timer)
+
+In the **Game GUI** panel, use the **Auto-click** row: enter a slot number, an interval and a click type, then press **Start**. Hover a slot to see its number. With **All bots** selected it starts on every bot showing the same GUI.
+
+From the console: `.autoclick <slot> <every> [right|shift]`, `.autoclick list`, `.autoclick stop [slot|all]`. Intervals take `ms`, `s`, `m` or `h` (a plain number means seconds), minimum 250 ms. Examples: `.autoclick 13 30s`, `.autoclick 22 1m right`.
+
+Auto-clicks pause while a bot is offline and resume when it reconnects, but they stop when you press Stop/disconnect on the bot or restart the app. Slot numbers refer to whatever window is open at click time, so after a reconnect make sure the same GUI is open again.
+
 ## Respawning
 
 A bot only respawns when it's told to. Ways to do that:

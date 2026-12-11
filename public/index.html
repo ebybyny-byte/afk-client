@@ -204,6 +204,26 @@
         <div class="gui-title inv-title">Inventory <small id="inv-note"></small></div>
         <div id="inv-grid" class="gui-grid inv-grid"></div>
       </div>
+      <div class="gui-title inv-title">Auto-click <small>click a slot again and again on a timer (slot numbers show when you hover a slot)</small></div>
+      <form id="ac-form" class="console-target-row gui-controls ac-form" autocomplete="off">
+        <label class="console-label" for="ac-slot">Slot</label>
+        <input id="ac-slot" type="number" min="0" max="255" step="1" placeholder="13" required>
+        <label class="console-label" for="ac-every">Every</label>
+        <input id="ac-every" type="number" min="0.25" step="any" value="30" required>
+        <select id="ac-unit" class="console-select" aria-label="Time unit">
+          <option value="1000" selected>seconds</option>
+          <option value="60000">minutes</option>
+          <option value="3600000">hours</option>
+          <option value="1">milliseconds</option>
+        </select>
+        <select id="ac-btn" class="console-select" aria-label="Click type">
+          <option value="0:0" selected>Left click</option>
+          <option value="1:0">Right click</option>
+          <option value="0:1">Shift click</option>
+        </select>
+        <button type="submit" class="primary small" id="ac-start">Start</button>
+      </form>
+      <div id="ac-list" class="ac-list"></div>
     </section>
 
     <section class="panel" id="activity">

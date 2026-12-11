@@ -109,6 +109,14 @@ function flatText(t) {
 }
 const cleanText = (t) => flatText(t).replace(/§./g, '').trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MIN_AUTOCLICK_MS = 250;
+function fmtDuration(ms) {
+  if (ms < 1000) return `${ms} ms`;
+  const s = ms / 1000;
+  if (s < 60) return `${+s.toFixed(2)} s`;
+  if (s < 3600) return `${+(s / 60).toFixed(2)} min`;
+  return `${+(s / 3600).toFixed(2)} h`;
+}
 function withTimeout(promise, ms, msg) {
   let timer;
   return Promise.race([
@@ -286,6 +294,8 @@ class BotInstance {
     this.viewerStarted = false;
     this._respawnTimer = null;
     this._ctlTimers = new Map();       // control name → auto-release timer
+    this.autoClicks = new Map();       // auto-click id → { id, slot, button, mode, everyMs, runs, fails, lastError, lastAt, busy, timer }
+    this._autoClickSeq = 0;
     this.onChange = null;              // set by the manager: called when saved settings change
   }
 
@@ -473,14 +483,61 @@ class BotInstance {
   }
 
   /** Click a slot in the open GUI. button: 0 left / 1 right · mode: 0 normal / 1 shift. */
-  async clickSlot(slot, button = 0, mode = 0) {
+  async clickSlot(slot, button = 0, mode = 0, quiet = false) {
     const bot = this.bot;
     if (!bot || this.state !== 'online') throw new Error('not online');
     const w = bot.currentWindow || bot.inventory;
     if (!w) throw new Error('no inventory available');
     if (!Number.isInteger(slot) || slot < 0 || slot >= w.slots.length) throw new Error(`slot ${slot} does not exist in this window`);
     await withTimeout(bot.clickWindow(slot, button, mode), 4000, 'the server did not confirm the click');
-    this.log(`GUI click: slot ${slot} (${mode === 1 ? 'shift' : button === 1 ? 'right' : 'left'})`, 'info', 'send');
+    if (!quiet) this.log(`GUI click: slot ${slot} (${mode === 1 ? 'shift' : button === 1 ? 'right' : 'left'})`, 'info', 'send');
+  }
+
+  // ── Auto-click: click a slot over and over on a timer ──
+  /** Start clicking `slot` every `everyMs`. Replaces an existing auto-click on the same slot + button. */
+  addAutoClick({ slot, everyMs, button = 0, mode = 0 }) {
+    if (!Number.isInteger(slot) || slot < 0 || slot > 255) throw new Error('Invalid slot.');
+    if (!Number.isFinite(everyMs) || everyMs < MIN_AUTOCLICK_MS) throw new Error(`Interval must be at least ${MIN_AUTOCLICK_MS} ms.`);
+    if (everyMs > 24 * 3600 * 1000) throw new Error('Interval must be at most 24 hours.');
+    for (const ac of [...this.autoClicks.values()]) {
+      if (ac.slot === slot && ac.button === button && ac.mode === mode) this.removeAutoClick(ac.id, true);
+    }
+    if (this.autoClicks.size >= 20) throw new Error('Too many auto-clicks on this bot (max 20).');
+    const ac = { id: ++this._autoClickSeq, slot, button, mode, everyMs, runs: 0, fails: 0, lastError: null, lastAt: null, busy: false, timer: null };
+    ac.timer = setInterval(() => this._autoClickTick(ac), everyMs);
+    this.autoClicks.set(ac.id, ac);
+    this.log(`Auto-click started: slot ${slot} (${mode === 1 ? 'shift' : button === 1 ? 'right' : 'left'}) every ${fmtDuration(everyMs)}.`, 'info', 'send');
+    return ac.id;
+  }
+
+  async _autoClickTick(ac) {
+    if (ac.busy || !this.bot || this.state !== 'online') return;   // paused while offline; resumes on reconnect
+    ac.busy = true;
+    try {
+      await this.clickSlot(ac.slot, ac.button, ac.mode, true);
+      ac.runs++;
+      ac.lastAt = Date.now();
+      if (ac.lastError) { this.log(`Auto-click slot ${ac.slot} works again.`); ac.lastError = null; ac.fails = 0; }
+    } catch (e) {
+      ac.fails++;
+      ac.lastError = e.message;
+      if (ac.fails === 1 || ac.fails % 30 === 0) this.log(`Auto-click slot ${ac.slot} failed: ${e.message} (still trying every ${fmtDuration(ac.everyMs)})`, 'warn');
+    } finally { ac.busy = false; }
+  }
+
+  /** Stop one auto-click by id, or all of them with 'all'. Returns how many were stopped. */
+  removeAutoClick(id, silent = false) {
+    const list = id === 'all' ? [...this.autoClicks.values()] : [this.autoClicks.get(Number(id))].filter(Boolean);
+    for (const ac of list) { clearInterval(ac.timer); this.autoClicks.delete(ac.id); }
+    if (list.length && !silent) this.log(`Auto-click stopped (${list.length}).`, 'info', 'send');
+    return list.length;
+  }
+
+  autoClickList() {
+    return [...this.autoClicks.values()].map((ac) => ({
+      id: ac.id, slot: ac.slot, button: ac.button, mode: ac.mode, everyMs: ac.everyMs,
+      runs: ac.runs, lastAt: ac.lastAt, error: ac.lastError
+    }));
   }
 
   /**
@@ -778,6 +835,7 @@ class BotInstance {
     this.queue.cancel(this._queueEntry);         // leave the line
     this._queueEntry = null;
     this._releaseSlot?.();                       // free the slot if we held it
+    this.removeAutoClick('all', true);
     const bot = this.bot;
     this.releaseAll();
     this.bot = null;
@@ -1066,7 +1124,7 @@ class BotManager {
         if (b !== inst && this._guiSig(b) === sig) others++;
       }
     }
-    return { window: win, inventory, others };
+    return { window: win, inventory, others, autoClicks: inst.autoClickList() };
   }
 
   /** Bots to act on: just `id`, or every bot whose GUI matches `refId`'s (never a different menu). */
@@ -1099,6 +1157,23 @@ class BotManager {
   async guiClick({ id, refId, slot, button, mode }) {
     const r = await this._guiEach(id, refId, (b) => b.clickSlot(slot, button, mode));
     return { clicked: r.done, skipped: r.skipped, errors: r.errors };
+  }
+
+  /** Start an auto-click on one bot, or on every bot that matches `refId`'s GUI. */
+  async guiAutoClick({ id, refId, slot, everyMs, button, mode }) {
+    const r = await this._guiEach(id, refId, async (b) => {
+      if (b.state !== 'online') throw new Error('not online');
+      b.addAutoClick({ slot, everyMs, button, mode });
+    });
+    return { started: r.done, skipped: r.skipped, errors: r.errors };
+  }
+
+  /** Stop one auto-click (acId) or all of them ('all') on one bot, or on every bot. */
+  guiAutoClickStop(id, acId = 'all') {
+    const targets = id === 'all' ? [...this.bots.values()] : [this._get(id)];
+    let stopped = 0;
+    for (const b of targets) stopped += b.removeAutoClick(acId);
+    return stopped;
   }
 
   /** Drag an item from one slot to another (inventory <-> container), on one or all matching bots. */

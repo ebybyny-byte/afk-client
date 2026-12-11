@@ -178,7 +178,40 @@ def('drop', '.drop [all]', 'Drop the held item (one, or the whole stack with "al
   return `Dropped ${item.displayName || item.name}.`;
 });
 
+def(['autoclick', 'ac'], '.autoclick <slot> <every> [right|shift]  ·  .autoclick list  ·  .autoclick stop [slot|all]',
+  'Click a slot repeatedly, e.g. ".autoclick 13 30s", ".autoclick 22 1m right", ".autoclick 5 500ms". A plain number means seconds (min 250ms).', {}, (inst, args) => {
+  const sub = String(args[0] || '').toLowerCase();
+  if (sub === 'list' || !sub) {
+    const list = inst.autoClickList();
+    if (!list.length) return 'No auto-clicks running. Usage: .autoclick <slot> <every> [right|shift]';
+    return list.map((a) => `#${a.id} slot ${a.slot} (${a.mode === 1 ? 'shift' : a.button === 1 ? 'right' : 'left'}) every ${a.everyMs} ms · ${a.runs} clicks${a.error ? ` · last error: ${a.error}` : ''}`).join('\n');
+  }
+  if (sub === 'stop') {
+    const which = args[1] == null || String(args[1]).toLowerCase() === 'all' ? 'all' : null;
+    if (which) return `Stopped ${inst.removeAutoClick('all')} auto-click(s).`;
+    const slot = Math.round(num(args[1], 'Slot'));
+    let n = 0;
+    for (const a of inst.autoClickList()) if (a.slot === slot) n += inst.removeAutoClick(a.id);
+    return n ? `Stopped ${n} auto-click(s) on slot ${slot}.` : `No auto-click on slot ${slot}.`;
+  }
+  const slot = Math.round(num(sub, 'Slot'));
+  const everyMs = parseDuration(args[1]);
+  const flag = String(args[2] || '').toLowerCase();
+  const mode = flag === 'shift' ? 1 : 0;
+  const button = flag === 'right' || flag === 'r' ? 1 : 0;
+  inst.addAutoClick({ slot, everyMs, button, mode });
+  return `Clicking slot ${slot} (${mode ? 'shift' : button ? 'right' : 'left'}) every ${args[1]}. Stop with .autoclick stop ${slot}`;
+});
+
 // ── Helpers ──────────────────────────────────────────────────
+/** "500ms", "30s", "2m", "1h" or a bare number of seconds → milliseconds. */
+function parseDuration(v) {
+  const m = /^(\d+(?:\.\d+)?)\s*(ms|s|sec|m|min|h)?$/i.exec(String(v ?? '').trim());
+  if (!m) throw new Error('Give an interval like 500ms, 30s, 1m or 1h (a plain number means seconds).');
+  const unit = (m[2] || 's').toLowerCase();
+  const mult = unit === 'ms' ? 1 : unit === 'm' || unit === 'min' ? 60000 : unit === 'h' ? 3600000 : 1000;
+  return Math.round(Number(m[1]) * mult);
+}
 function headingOf(yaw) { return (((-yaw * 180 / Math.PI) % 360) + 360) % 360; }
 function compass(yaw) {
   return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(headingOf(yaw) / 45) % 8];

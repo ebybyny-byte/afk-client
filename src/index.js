@@ -300,6 +300,34 @@ app.post('/api/window/click', async (req, res) => {
   }
 });
 
+app.post('/api/window/autoclick', async (req, res) => {
+  try {
+    const id = String(req.body?.id || '').trim();
+    const refId = String(req.body?.ref || id).trim();
+    const slot = Number(req.body?.slot);
+    const everyMs = Math.round(Number(req.body?.everyMs));
+    const button = Number(req.body?.button ?? 0);
+    const mode = Number(req.body?.mode ?? 0);
+    if (!Number.isInteger(slot) || slot < 0 || slot > 255) throw new Error('Invalid slot.');
+    if (!Number.isFinite(everyMs)) throw new Error('Invalid interval.');
+    if (![0, 1].includes(button)) throw new Error('Invalid mouse button.');
+    if (![0, 1].includes(mode)) throw new Error('Invalid click mode.');
+    res.json({ ok: true, ...(await manager.guiAutoClick({ id, refId, slot, everyMs, button, mode })) });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
+app.post('/api/window/autoclick/stop', (req, res) => {
+  try {
+    const id = String(req.body?.id || '').trim();
+    const acId = req.body?.acId == null ? 'all' : req.body.acId;
+    res.json({ ok: true, stopped: manager.guiAutoClickStop(id, acId) });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+
 app.post('/api/window/move', async (req, res) => {
   try {
     const id = String(req.body?.id || '').trim();

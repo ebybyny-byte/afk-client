@@ -706,7 +706,8 @@ function renderInv(inv) {
     : (inv.inGui ? 'drag items into the container above' : '');
 }
 
-function renderGui(win, others, inv) {
+function renderGui(win, others, inv, autoClicks) {
+  renderAutoClicks(autoClicks || []);
   guiOthers = others || 0;
   guiHasWindow = !!win;
   paintGuiHint();
@@ -733,14 +734,75 @@ function renderGui(win, others, inv) {
 
 async function loadGui() {
   if (guiPollBusy || guiBusy) return;
-  if (!guiBotId) { renderGui(null, 0, null); return; }
+  if (!guiBotId) { renderGui(null, 0, null, []); return; }
   guiPollBusy = true;
   try {
     const r = await apiFetch(`/api/window?id=${encodeURIComponent(guiBotId)}`).then((x) => x.json());
-    if (r.ok) renderGui(r.window, r.others, r.inventory); else renderGui(null, 0, null);
+    if (r.ok) renderGui(r.window, r.others, r.inventory, r.autoClicks); else renderGui(null, 0, null, []);
   } catch { /* the next poll will retry */ }
   finally { guiPollBusy = false; }
 }
+
+// ── Auto-click (repeat a slot click on a timer) ──
+const acList = $('ac-list');
+let acSig = '';
+
+function fmtEvery(ms) {
+  if (ms < 1000) return `${ms} ms`;
+  if (ms < 60000) return `${+(ms / 1000).toFixed(2)} s`;
+  if (ms < 3600000) return `${+(ms / 60000).toFixed(2)} min`;
+  return `${+(ms / 3600000).toFixed(2)} h`;
+}
+
+function renderAutoClicks(list) {
+  const sig = JSON.stringify([guiBotId, list.map((a) => [a.id, a.runs, a.error])]);
+  if (sig === acSig) return;
+  acSig = sig;
+  acList.replaceChildren();
+  for (const a of list) {
+    const row = el('div', 'ac-item');
+    const info = el('div', 'ac-info');
+    info.append(el('span', '', `Slot ${a.slot} · ${a.mode === 1 ? 'shift' : a.button === 1 ? 'right' : 'left'} click · every ${fmtEvery(a.everyMs)} `));
+    info.append(el('small', '', `(${a.runs} click${a.runs === 1 ? '' : 's'} so far)`));
+    if (a.error) info.append(el('div', 'ac-err', `Last error: ${a.error}`));
+    const stop = el('button', 'quiet small', 'Stop');
+    stop.type = 'button';
+    stop.addEventListener('click', async () => {
+      try {
+        const r = await post('/api/window/autoclick/stop', { id: guiBotId, acId: a.id });
+        if (!r.ok) toast(r.error, 'error'); else toast(`Stopped auto-click on slot ${a.slot}`, 'success', { sound: false });
+      } catch { toast('Could not reach the server.', 'error'); }
+      acSig = ''; loadGui();
+    });
+    row.append(info, stop);
+    acList.append(row);
+  }
+  if (list.length > 1) {
+    const all = el('button', 'quiet small', 'Stop all');
+    all.type = 'button';
+    all.addEventListener('click', async () => {
+      try { await post('/api/window/autoclick/stop', { id: guiBotId, acId: 'all' }); } catch {}
+      acSig = ''; loadGui();
+    });
+    acList.append(all);
+  }
+}
+
+$('ac-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!guiBotId) { toast('No online bot selected.', 'error'); return; }
+  const slot = Number($('ac-slot').value);
+  const everyMs = Math.round(Number($('ac-every').value) * Number($('ac-unit').value));
+  const [button, mode] = $('ac-btn').value.split(':').map(Number);
+  const all = guiScope === 'all';
+  try {
+    const r = await post('/api/window/autoclick', { id: all ? 'all' : guiBotId, ref: guiBotId, slot, everyMs, button, mode });
+    if (!r.ok) toast(r.error, 'error');
+    else if (r.errors?.length && !r.started) toast(r.errors[0], 'error');
+    else toast(`Auto-clicking slot ${slot}${all ? ` on ${r.started} bot${r.started === 1 ? '' : 's'}` : ''}`, r.errors?.length ? 'warn' : 'success');
+  } catch { toast('Could not reach the server.', 'error'); }
+  acSig = ''; loadGui();
+});
 
 function setGuiBusy(on) {
   for (const g of [guiGrid, invGrid]) g.classList.toggle('busy', on);

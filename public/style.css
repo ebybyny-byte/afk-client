@@ -306,3 +306,11 @@ html { scroll-behavior:smooth; }
 .diagnostic-state.good { color:#49d69b; background:#173b35; } .diagnostic-state.bad { color:#ff9caa; background:#462b3a; } .diagnostic-state.neutral { color:#f2ca83; background:#403723; }
 .diagnostic-detail { display:flex; flex-direction:column; gap:3px; min-width:0; font-size:12px; overflow-wrap:anywhere; }
 .diagnostic-detail strong { color:#dce5f7; } .diagnostic-detail span { color:#91a0bc; }
+
+.ac-form input { width:84px; flex:0 0 auto; padding:7px 10px; font-size:13px; }
+.ac-form .console-select { flex:0 1 auto; }
+.ac-list { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+.ac-item { display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid #343a3b; border-radius:7px; background:#101213; font-size:13px; }
+.ac-item .ac-info { flex:1; }
+.ac-item .ac-err { color:#ff9a9a; font-size:12px; }
+.ac-item small { color:#91a0bc; }
