@@ -1,0 +1,6 @@
+node_modules/
+.env
+data/profiles/*
+!data/profiles/.gitkeep
+data/accounts.json*
+npm-debug.log*

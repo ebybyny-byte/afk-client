@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AFK Client — Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <a class="brand" href="#dashboard"><span class="brand-mark">✦</span><span><strong>AFK Client</strong><small>MINECRAFT CONTROL</small></span></a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a href="#dashboard" class="side-link active"><span>⌂</span> Dashboard</a>
+        <a href="#accounts" class="side-link"><span>▣</span> Accounts</a>
+        <a href="#console" class="side-link"><span>⌘</span> Console</a>
+        <a href="#movement" class="side-link"><span>✥</span> Movement</a>
+        <a href="#live-view-panel" class="side-link"><span>▣</span> Live view</a>
+        <a href="#gui-panel" class="side-link"><span>▦</span> Game GUI</a>
+        <a href="#activity" class="side-link"><span>◷</span> Activity log</a>
+      </nav>
+      <div class="sidebar-bottom"><span class="sidebar-dot"></span><span>Local dashboard</span><small>v1.1</small></div>
+    </aside>
+    <main class="shell">
+    <header id="dashboard">
+      <div>
+        <p class="eyebrow">MINECRAFT · MINEFLAYER</p>
+        <h1>AFK Client</h1>
+        <p class="sub">A lightweight local control panel</p>
+      </div>
+      <div class="header-right">
+        <button type="button" id="mute" class="icon-btn" title="Turn button sounds off" aria-label="Toggle sounds" aria-pressed="false">🔊</button>
+        <div class="status"><span id="dot"></span><span id="state">Offline</span></div>
+      </div>
+    </header>
+
+    <!-- MICROSOFT SIGN-IN CODES (shown only while an account is waiting for you) -->
+    <section class="panel msa-panel" id="msa-panel" hidden>
+      <h2>Microsoft sign-in needed</h2>
+      <div id="msa-list"></div>
+    </section>
+
+    <!-- TOKEN FILE DROP ZONE -->
+    <section class="panel" id="accounts">
+      <h2>Accounts</h2>
+      <div class="split">
+        <label>Server<input id="token-host" placeholder="play.example.net"></label>
+        <label>Port<input id="token-port" type="number" value="25565" min="1" max="65535"></label>
+      </div>
+      <div id="drop-zone" class="drop-zone" role="button" tabindex="0" aria-label="Drop token .txt files here">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V4m0 0L8 8m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <p>Drop <code>.txt</code> token files here</p>
+        <p class="hint">One Minecraft access token per line. Tokens are only added to the list below; nothing connects until you press Start.</p>
+        <label class="file-pick quiet">browse files<input type="file" id="file-input" accept=".txt,text/plain" multiple></label>
+      </div>
+      <div class="token-paste">
+        <label for="token-paste-input">Or paste tokens</label>
+        <textarea id="token-paste-input" rows="5" spellcheck="false" autocomplete="off" placeholder="Paste one token per line…"></textarea>
+        <div class="token-paste-actions">
+          <p class="hint">One token per line. Only paste tokens for accounts you own.</p>
+          <button class="primary small" id="add-pasted-tokens" type="button">Add pasted tokens</button>
+        </div>
+      </div>
+      <p id="token-notice" role="status"></p>
+    </section>
+
+    <!-- SERVER COMPATIBILITY / SONAR STATUS -->
+    <section class="panel" id="server-diagnostics">
+      <div class="log-head"><div><h2>Server compatibility</h2><p class="hint">Check reachability and the Minecraft version advertised by the server.</p></div><button type="button" class="primary small" id="run-diagnostics">Run diagnostics</button></div>
+      <div class="diagnostic-summary" id="diagnostic-summary" role="status">No diagnostics run yet.</div>
+      <div class="diagnostic-results" id="diagnostic-results"></div>
+      <p class="hint">Sonar / verification status is informational only. If a server requires verification, complete its normal supported process.</p>
+    </section>
+
+    <!-- BOTS TABLE -->
+    <section class="panel" id="bots">
+      <div class="log-head">
+        <h2>Bots <span class="badge" id="bot-badge">0</span></h2>
+        <div class="row-actions">
+          <button class="primary small" id="start-all" type="button">Start all</button>
+          <button class="danger small" id="remove-all" type="button">Remove all</button>
+        </div>
+      </div>
+      <p class="hint">Bots connect one at a time, top to bottom. Each one asks if it can connect and waits until the bot ahead of it is logged in.</p>
+      <div id="bot-table-wrap">
+        <table id="bot-table" class="bot-table">
+          <thead><tr><th>#</th><th>Account</th><th>Server</th><th>State</th><th>Uptime</th><th>Actions</th></tr></thead>
+          <tbody id="bot-rows"></tbody>
+        </table>
+        <p class="muted" id="no-bots">No bots yet. Drop a token file above.</p>
+      </div>
+    </section>
+
+    <!-- SINGLE MICROSOFT ACCOUNT -->
+    <section class="panel" id="add-account">
+      <h2>Add Microsoft account</h2>
+      <form id="connect-form">
+        <label>Server address<input id="host" name="host" placeholder="play.example.net" required maxlength="253"></label>
+        <div class="split">
+          <label>Port<input id="port" name="port" type="number" min="1" max="65535" value="25565" required></label>
+          <label>Microsoft account email<input id="username" name="username" type="email" placeholder="you@example.com" required maxlength="120"></label>
+        </div>
+        <p class="hint">The first time an account connects, a code appears at the top of this page. Click <b>Open microsoft.com/link</b>, enter the code and sign in. After that the login is saved and no code is needed again. You can add as many accounts as you like.</p>
+        <div class="actions">
+          <button class="primary" type="submit" id="start">Add &amp; sign in</button>
+        </div>
+      </form>
+      <p id="notice" role="status"></p>
+    </section>
+
+    <!-- CONSOLE -->
+    <section class="panel" id="console">
+      <h2>Console</h2>
+      <div class="console-target-row">
+        <label class="console-label">Send as</label>
+        <select id="console-target" class="console-select">
+          <option value="all">All bots</option>
+        </select>
+      </div>
+      <div id="console-out" class="console-out" aria-live="polite"></div>
+      <form id="console-form" class="console-form" autocomplete="off">
+        <input id="console-input" class="console-input" placeholder="Message, /command or .command (try .help) and press Enter…" maxlength="256" spellcheck="false">
+        <button type="submit" class="primary" id="console-send">Send</button>
+      </form>
+      <p class="hint" style="margin-top:8px">Messages starting with <code>/</code> are sent to the server as commands. Messages starting with <code>.</code> are <b>dashboard commands</b> (<code>.walk</code>, <code>.look</code>, <code>.respawn</code>, …): type <code>.help</code> for the list. Everything else is sent as chat. Use <code>.say</code> or <code>..text</code> to chat something that starts with a dot.</p>
+    </section>
+
+    <!-- BOT CONTROL -->
+    <section class="panel" id="ctl-panel">
+      <span id="movement" class="anchor-point"></span>
+      <div class="log-head">
+        <h2>Bot control</h2>
+        <label class="kb-toggle" title="Hold W A S D to walk, Space to jump, Shift to sneak, Ctrl to sprint, arrow keys to look"><input type="checkbox" id="kb-toggle"> Keyboard control</label>
+      </div>
+      <div class="console-target-row">
+        <label class="console-label" for="ctl-target">Control</label>
+        <select id="ctl-target" class="console-select"><option value="all">All bots</option></select>
+      </div>
+      <div class="ctl-wrap">
+        <div class="ctl-pad" role="group" aria-label="Movement">
+          <button type="button" class="quiet" data-turn="-30" title="Turn left 30°">↶</button>
+          <button type="button" class="quiet hold" data-hold="forward" title="Walk forward (hold)">W</button>
+          <button type="button" class="quiet" data-turn="30" title="Turn right 30°">↷</button>
+          <button type="button" class="quiet hold" data-hold="left" title="Strafe left (hold)">A</button>
+          <button type="button" class="quiet hold" data-hold="back" title="Walk backward (hold)">S</button>
+          <button type="button" class="quiet hold" data-hold="right" title="Strafe right (hold)">D</button>
+          <button type="button" class="quiet hold" data-hold="jump" title="Jump (hold)">Jump</button>
+          <button type="button" class="quiet" data-toggle="sneak" title="Toggle sneak">Sneak</button>
+          <button type="button" class="quiet" data-toggle="sprint" title="Toggle sprint">Sprint</button>
+        </div>
+        <div class="ctl-side">
+          <div class="ctl-row">
+            <button type="button" class="quiet" data-pitch="20" title="Look up 20°">▲ Up</button>
+            <button type="button" class="quiet" data-pitch="-20" title="Look down 20°">▼ Down</button>
+            <button type="button" class="danger" id="ctl-stop" title="Release every key and stop pathfinding">Stop</button>
+          </div>
+          <div class="ctl-row">
+            <button type="button" class="primary" id="ctl-respawn" title="Respawn a dead bot">Respawn</button>
+            <label class="inline-check" title="Respawn automatically a moment after dying"><input type="checkbox" id="ctl-autorespawn"> Auto-respawn</label>
+          </div>
+          <p class="hint" id="ctl-status">Pick a bot, or control all online bots at once.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE 3D VIEW -->
+    <section class="panel" id="live-view-panel">
+      <div class="log-head">
+        <div><h2>Live 3D view</h2><p class="hint">Watch a connected bot's Minecraft world, then take manual movement control.</p></div>
+        <div class="row-actions"><button type="button" class="primary small" id="take-control">Take control</button><button type="button" class="quiet small" id="release-control" disabled>Release</button></div>
+      </div>
+      <div class="console-target-row">
+        <label class="console-label" for="live-bot">Viewing</label>
+        <select id="live-bot" class="console-select"><option value="">Choose an online bot</option></select>
+        <span class="live-state" id="live-state">Viewer offline</span>
+      </div>
+      <div class="live-view-frame" id="live-view-frame">
+        <iframe id="live-viewer" title="Live Minecraft world view" src="about:blank" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer"></iframe>
+        <div class="live-view-overlay" id="live-view-overlay" aria-label="Drag to look around when manual control is active"></div>
+        <div class="live-view-empty" id="live-view-empty">Connect and spawn a bot to start its live 3D view.</div>
+      </div>
+      <p class="hint" id="live-hint">The viewer is local to the computer running this dashboard. Manual controls use WASD, Space, Shift and Ctrl; drag the view to look around.</p>
+    </section>
+
+    <!-- GAME GUI -->
+    <section class="panel" id="gui-panel">
+      <div class="log-head">
+        <h2>Game GUI</h2>
+        <button type="button" class="quiet small" id="gui-close">Close window</button>
+      </div>
+      <div class="console-target-row gui-controls">
+        <label class="console-label" for="gui-bot">Viewing</label>
+        <select id="gui-bot" class="console-select"></select>
+        <div class="seg" role="group" aria-label="Who receives clicks">
+          <button type="button" class="tab active" data-scope="one" aria-pressed="true">This bot</button>
+          <button type="button" class="tab" data-scope="all" aria-pressed="false" title="Every bot that has the same GUI open">All bots</button>
+        </div>
+      </div>
+      <p class="hint" id="gui-hint">Pick an online bot to see its inventory. Open a menu in-game (for example with <code>/menu</code> from the console) and it will appear here too.</p>
+      <div id="gui-title" class="gui-title" hidden></div>
+      <div id="gui-grid" class="gui-grid" hidden></div>
+      <div id="inv-wrap" hidden>
+        <div class="gui-title inv-title">Inventory <small id="inv-note"></small></div>
+        <div id="inv-grid" class="gui-grid inv-grid"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="activity">
+      <div class="log-head"><h2>Activity log</h2><button type="button" class="quiet" id="refresh">Refresh</button></div>
+      <div class="log-tabs" role="tablist" aria-label="Log category">
+        <button type="button" class="tab active" role="tab" aria-selected="true" data-view="merged" title="Identical lines from several bots are shown once, with a ×N badge">All bots</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="bot" title="Everything one bot logged">Per bot</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="raw" title="Every line from every bot, unmerged">Raw</button>
+        <select id="log-bot" class="console-select" aria-label="Choose bot" hidden></select>
+      </div>
+      <p class="hint log-hint" id="log-hint"></p>
+      <div id="logs" class="logs" aria-live="polite"><p class="muted">Waiting for activity…</p></div>
+    </section>
+
+    <footer>Use only on servers where automated clients are permitted.</footer>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

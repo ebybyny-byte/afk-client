@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AFK Client · Login</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:0; }
+    .login-box { background:#141c30; border:1px solid #27334d; border-radius:16px; padding:36px 32px; width:100%; max-width:360px; box-shadow:0 24px 48px #0005; }
+    .login-box h1 { font-size:22px; margin:0 0 6px; }
+    .login-box p { color:#8e9db9; font-size:13px; margin:0 0 24px; }
+    #pw { margin-bottom:0; }
+    #login-btn { width:100%; margin-top:14px; padding:13px; font-size:14px; }
+    #err { color:#ff9caa; font-size:13px; min-height:18px; margin-top:10px; }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <p class="eyebrow">MINECRAFT · MINEFLAYER</p>
+    <h1>AFK Client</h1>
+    <p>Sign in with your dashboard username and password.</p>
+    <form id="form" autocomplete="on">
+      <label>Username<input id="username" type="text" placeholder="username" autocomplete="username" autofocus></label>
+      <label id="pw">Password<input id="password" type="password" placeholder="••••••••" autocomplete="current-password"></label>
+      <button class="primary" id="login-btn" type="submit">Sign in</button>
+      <p id="err"></p>
+    </form>
+  </div>
+  <script>
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('login-btn');
+      const err = document.getElementById('err');
+      btn.disabled = true;
+      err.textContent = '';
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('username').value,
+            password: document.getElementById('password').value
+          })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          location.href = '/';
+        } else {
+          err.textContent = data.error || 'Wrong username or password.';
+        }
+      } catch {
+        err.textContent = 'Could not reach the server.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
